@@ -59,10 +59,31 @@ def test_super_overs_table_count():
     assert count == 16, f"Expected 16 super overs, got {count}"
 
 
+def test_fact_matches_innings_scores_columns():
+    conn = sqlite3.connect(DB_PATH)
+    df = pd.read_sql("SELECT * FROM fact_matches LIMIT 10", conn)
+    conn.close()
+    assert 'inn1_runs' in df.columns, "inn1_runs missing from fact_matches"
+    assert 'inn2_runs' in df.columns, "inn2_runs missing from fact_matches"
+    assert 'match_total_runs' in df.columns, "match_total_runs missing from fact_matches"
+    assert df['inn1_runs'].mean() > 50, "inn1_runs should contain valid positive scores"
+
+
+def test_app_kpi_computation():
+    conn = sqlite3.connect(DB_PATH)
+    df_matches = pd.read_sql("SELECT * FROM fact_matches", conn)
+    conn.close()
+    normal_m = df_matches[df_matches['match_result'] == 'Normal Result']
+    avg_par = normal_m['inn1_runs'].mean() if len(normal_m) > 0 else 0.0
+    assert avg_par > 140.0, f"Expected realistic avg 1st innings par > 140, got {avg_par}"
+
+
 if __name__ == "__main__":
     test_app_file_exists()
     test_no_legacy_branding_in_app()
     test_modern_branding_and_counts_in_app()
     test_database_seasons_distribution()
     test_super_overs_table_count()
+    test_fact_matches_innings_scores_columns()
+    test_app_kpi_computation()
     print("\n[ALL STREAMLIT & DATABASE ORACLE VERIFICATION TESTS PASSED 100% GREEN!]")

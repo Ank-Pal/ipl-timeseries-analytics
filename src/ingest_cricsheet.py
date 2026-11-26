@@ -165,6 +165,11 @@ def run_ingestion():
     assert matches_df["venue_canon"].nunique() == 36, f"Expected 36 canonical venues, got {matches_df['venue_canon'].nunique()}"
 
     print(f"[4/4] Writing SQLite warehouse to {DB_PATH}...")
+    # Calculate innings total scores per match
+    inn_runs = deliv_df[deliv_df['is_super_over'] == 0].groupby(['match_id', 'innings_no'])['runs_total'].sum().unstack(fill_value=0)
+    inn1_map = inn_runs[1].to_dict() if 1 in inn_runs.columns else {}
+    inn2_map = inn_runs[2].to_dict() if 2 in inn_runs.columns else {}
+
     fact_matches = pd.DataFrame({
         'match_id': matches_df['match_id'],
         'date': matches_df['date'],
@@ -180,6 +185,9 @@ def run_ingestion():
         'result_type': matches_df['result'],
         'superover_winner': matches_df.apply(lambda r: r['winner'] if r['result'] == 'tie' else None, axis=1),
         'potm': matches_df['potm'],
+        'inn1_runs': matches_df['match_id'].map(inn1_map).fillna(0).astype(int),
+        'inn2_runs': matches_df['match_id'].map(inn2_map).fillna(0).astype(int),
+        'match_total_runs': matches_df['match_id'].map(inn1_map).fillna(0).astype(int) + matches_df['match_id'].map(inn2_map).fillna(0).astype(int),
         'match_result': matches_df['result'].apply(lambda res: 'Tie / Super Over' if res == 'tie' else ('No Result / Abandoned' if res == 'no result' else 'Normal Result')),
         'toss_winner_won': (matches_df['toss_winner'] == matches_df['winner']).astype(int),
         'win_by_runs': matches_df['by_runs'].fillna(0).astype(int),

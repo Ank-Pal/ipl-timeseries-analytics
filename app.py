@@ -166,7 +166,7 @@ DB_PATH = os.path.join(PROCESSED_DIR, "ipl_master.db")
 from src.map_player_full_names import PLAYER_FULL_NAME_MAP
 
 @st.cache_data
-def load_master_data(_cache_version="2026_v6_clean_master_warehouse"):
+def load_master_data(_cache_version="2026_v7_complete_cricsheet_1243_matches"):
     conn = sqlite3.connect(DB_PATH)
     df_matches = pd.read_sql_query("SELECT * FROM fact_matches", conn)
     df_players = pd.read_sql_query("SELECT * FROM dim_players", conn)
@@ -185,6 +185,12 @@ def load_master_data(_cache_version="2026_v6_clean_master_warehouse"):
     df_2026_bowling = pd.read_sql_query("SELECT * FROM ipl_2026_bowling", conn)
     conn.close()
 
+    # Guarantee inn1_runs & inn2_runs are present
+    if 'inn1_runs' not in df_matches.columns:
+        df_matches['inn1_runs'] = 0
+    if 'inn2_runs' not in df_matches.columns:
+        df_matches['inn2_runs'] = 0
+
     # Guarantee full_name & display_name are present
     if 'full_name' not in df_players.columns:
         df_players['full_name'] = df_players['player_name'].apply(lambda x: PLAYER_FULL_NAME_MAP.get(str(x).strip(), str(x).strip()))
@@ -199,7 +205,7 @@ def load_master_data(_cache_version="2026_v6_clean_master_warehouse"):
 
 (df_matches, df_players, df_phase, df_h2h,
  df_champions, df_trophies, df_super_overs,
- df_2026_points, df_2026_squads, df_2026_batting, df_2026_bowling) = load_master_data(_cache_version="2026_v6_clean_master_warehouse")
+ df_2026_points, df_2026_squads, df_2026_batting, df_2026_bowling) = load_master_data(_cache_version="2026_v7_complete_cricsheet_1243_matches")
 
 # Unconditional fallback in case old cache is retrieved from memory
 if 'full_name' not in df_players.columns:
@@ -268,7 +274,7 @@ normal_m = filtered_matches[filtered_matches['match_result'] == 'Normal Result']
 toss_win_pct = (normal_m['toss_winner_won'].mean() * 100) if len(normal_m) > 0 else 0.0
 chase_win_pct = (normal_m['won_by_chasing'].mean() * 100) if len(normal_m) > 0 else 0.0
 tie_count = (filtered_matches['match_result'] == 'Tie / Super Over').sum()
-avg_par = normal_m['inn1_runs'].mean() if len(normal_m) > 0 else 0.0
+avg_par = normal_m['inn1_runs'].mean() if ('inn1_runs' in normal_m.columns and len(normal_m) > 0) else 0.0
 
 c1, c2, c3, c4, c5 = st.columns(5)
 with c1:
@@ -647,7 +653,7 @@ def render_slide_4():
         st.plotly_chart(fig_v, use_container_width=True)
 
     st.markdown("#### 🔍 Match Browser & Scorecard Search")
-    disp_cols = ['date', 'season', 'team1', 'team2', 'venue', 'toss_winner', 'toss_decision', 'winner', 'win_outcome', 'potm', 'inn1_runs', 'inn2_runs']
+    disp_cols = [c for c in ['date', 'season', 'team1', 'team2', 'venue', 'toss_winner', 'toss_decision', 'winner', 'win_outcome', 'potm', 'inn1_runs', 'inn2_runs'] if c in filtered_matches.columns]
     st.dataframe(filtered_matches[disp_cols].sort_values('date', ascending=False).head(100), use_container_width=True)
 
 
